@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Administrativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-6">
+
+    <div class="max-w-5xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-slate-800">Gestão & Faturamento</h1>
+            <a href="/index.html" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm hover:bg-slate-700">← Tela do Cliente</a>
+        </div>
+
+        <!-- Cards de Resumo -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-green-500">
+                <p class="text-sm text-slate-500">Faturamento Confirmado</p>
+                <p id="totalFaturamento" class="text-2xl font-bold text-slate-800">R$ 0,00</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-blue-500">
+                <p class="text-sm text-slate-500">Agendamentos Ativos</p>
+                <p id="totalAtivos" class="text-2xl font-bold text-slate-800">0</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-red-500">
+                <p class="text-sm text-slate-500">Cancelados</p>
+                <p id="totalCancelados" class="text-2xl font-bold text-slate-800">0</p>
+            </div>
+        </div>
+
+        <!-- Tabela de Agendamentos -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-200 text-slate-700 text-sm">
+                    <tr>
+                        <th class="p-3">Data / Hora</th>
+                        <th class="p-3">Cliente</th>
+                        <th class="p-3">Profissional</th>
+                        <th class="p-3">Serviço</th>
+                        <th class="p-3">Valor</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3">Ação</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelaAgenda" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function carregarAgenda() {
+            const res = await fetch('/api/admin/agendamentos');
+            const agendamentos = await res.json();
+
+            const tbody = document.getElementById('tabelaAgenda');
+            tbody.innerHTML = '';
+
+            let faturamento = 0;
+            let ativos = 0;
+            let cancelados = 0;
+
+            agendamentos.forEach(ag => {
+                const isConfirmado = ag.status === 'confirmado';
+                if (isConfirmado) {
+                    faturamento += ag.preco;
+                    ativos++;
+                } else {
+                    cancelados++;
+                }
+
+                const dataFormatada = ag.data.split('-').reverse().join('/');
+                
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-medium">${dataFormatada} <br><span class="text-xs text-slate-500">${ag.hora_inicio} às ${ag.hora_fim}</span></td>
+                        <td class="p-3">${ag.cliente_nome}<br><span class="text-xs text-slate-400">${ag.cliente_email}</span></td>
+                        <td class="p-3">${ag.profissional_nome}</td>
+                        <td class="p-3">${ag.servico_nome}</td>
+                        <td class="p-3 font-semibold">R$ ${ag.preco.toFixed(2)}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-1 rounded-full text-xs font-semibold ${isConfirmado ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                                ${ag.status.toUpperCase()}
+                            </span>
+                        </td>
+                        <td class="p-3">
+                            ${isConfirmado ? `<button onclick="cancelar(${ag.id})" class="text-red-600 hover:underline font-medium">Cancelar</button>` : '-'}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('totalFaturamento').textContent = `R$ ${faturamento.toFixed(2)}`;
+            document.getElementById('totalAtivos').textContent = ativos;
+            document.getElementById('totalCancelados').textContent = cancelados;
+        }
+
+        async function cancelar(id) {
+            if (!confirm('Deseja cancelar este agendamento e liberar o horário?')) return;
+            await fetch(`/api/admin/cancelar/${id}`, { method: 'PATCH' });
+            carregarAgenda();
+        }
+
+        carregarAgenda();
+    </script>
+</body>
+</html>
